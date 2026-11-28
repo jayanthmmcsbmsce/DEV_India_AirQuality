@@ -1,8 +1,8 @@
 """
 =====================================================================
- INDIA AIR QUALITY DASHBOARD — SINGLE FILE (Cloud-Ready)
+ INDIA AIR QUALITY DASHBOARD — SINGLE FILE (Cloud-Ready, Statsmodels Included)
  Deployed on Streamlit Community Cloud
- Python: 3.11 or 3.12 (set in Advanced settings)
+ Python: 3.11 (set in Advanced settings)
 =====================================================================
 """
 
@@ -19,7 +19,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import matplotlib
-matplotlib.use("Agg")           # headless backend (needed on cloud)
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -141,7 +141,7 @@ MONTH_ORDER = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 # -------------------------------------------------------------------
-# HELPER — GeoJSON property key
+# HELPER — GeoJSON key
 # -------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
 def resolve_geojson_key(gj):
@@ -175,11 +175,11 @@ if page == "Overview & all basic plots":
                   line_color="green", annotation_text="Median")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Right-skewed distribution — most days cluster low, long tail of extremes pulls mean above median.
+    **Observed:** Right-skewed — most days low, long tail of extremes pulls mean above median.
 
-    **Why:** Episodic events (crop burning, winter inversion, dust storms) create short, intense bursts rather than smooth spread.
+    **Why:** Episodic events (crop burning, winter inversion, dust storms) create short bursts.
 
-    **Why it matters:** The median is the honest "typical day"; a few catastrophic days can distort a city's reputation.
+    **Why it matters:** Median is the honest "typical day".
     """)
 
     # 2. BAR
@@ -192,9 +192,9 @@ if page == "Overview & all basic plots":
     st.markdown("""
     **Observed:** "Satisfactory" and "Moderate" dominate; "Good" is rare.
 
-    **Why:** The Indian "Good" band ends at 50 µg/m³ — a level the WHO already considers harmful.
+    **Why:** Indian "Good" band ends at 50 µg/m³ (WHO considers harmful).
 
-    **Why it matters:** Focus policy on the Satisfactory→Moderate boundary, not just the extremes.
+    **Why it matters:** Policy focus belongs on Satisfactory→Moderate, not just extremes.
     """)
 
     # 3. DONUT
@@ -209,15 +209,15 @@ if page == "Overview & all basic plots":
     fig = px.line(ts, x="date", y="india_aqi_pm")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Spikes in Oct–Nov and Dec–Jan; collapse in Jul–Sep.
+    **Observed:** Spikes Oct–Nov, Dec–Jan; collapse Jul–Sep.
 
-    **Why:** Oct–Nov = paddy-residue burning in Punjab/Haryana. Dec–Jan = winter temperature inversion + heating. Monsoon rain washes out particles.
+    **Why:** Paddy burning in Punjab/Haryana (Oct–Nov); winter inversion (Dec–Jan); monsoon washout (Jul–Sep).
 
-    **Why it matters:** Timing is predictable → interventions should be calendar-driven, not reactive.
+    **Why it matters:** Timing is predictable → interventions should be calendar-driven.
     """)
 
-    # 5. SCATTER
-    st.subheader("5️⃣ Scatter — PM2.5 vs PM10")
+    # 5. SCATTER (with OLS)
+    st.subheader("5️⃣ Scatter — PM2.5 vs PM10 (with OLS trendline)")
     sample = dff.sample(min(3000, len(dff)), random_state=42) if len(dff) > 3000 else dff
     fig = px.scatter(sample, x="pm2_5_mean", y="pm10_mean", opacity=0.4,
                      color="region", hover_name="city", trendline="ols")
@@ -225,9 +225,9 @@ if page == "Overview & all basic plots":
     st.markdown("""
     **Observed:** PM2.5 and PM10 rise together almost linearly.
 
-    **Why:** PM10 = PM2.5 + coarse dust, so they are mathematically coupled.
+    **Why:** PM10 = PM2.5 + coarse dust.
 
-    **Why it matters:** High PM10 but low PM2.5 → mechanical dust (dust barriers needed). Both high → combustion (emission controls needed).
+    **Why it matters:** High PM10 but low PM2.5 → mechanical dust. Both high → combustion.
     """)
 
     # 6. BOX
@@ -236,11 +236,11 @@ if page == "Overview & all basic plots":
     fig.update_layout(xaxis_tickangle=-30)
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Indo-Gangetic / North region has highest median and widest IQR.
+    **Observed:** Indo-Gangetic / North highest median and widest IQR.
 
-    **Why:** Land-locked basin, dense population, heavy industry, crop burning, low ventilation (63% lower in winter).
+    **Why:** Land-locked basin, dense population, heavy industry, crop burning, low winter ventilation.
 
-    **Why it matters:** High median = chronic exposure. Wide box = episodic extremes. North needs both year-round controls + emergency measures.
+    **Why it matters:** High median = chronic; wide box = episodic. North needs both tracks.
     """)
 
     # 7. HEATMAP
@@ -252,11 +252,11 @@ if page == "Overview & all basic plots":
                     color_continuous_scale="RdYlGn_r")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Season dominates; weekday effect is weak.
+    **Observed:** Season dominates; weekday effect weak.
 
-    **Why:** Indian weekends don't reduce emissions much. Seasonal meteorology and burning overwhelm any weekday signal.
+    **Why:** Indian weekends don't reduce emissions much; seasonal meteorology overwhelms.
 
-    **Why it matters:** Don't design policy around weekday/weekend — design it around seasons.
+    **Why it matters:** Policy should be season-driven, not weekday-driven.
     """)
 
     # 8. AREA
@@ -279,11 +279,11 @@ if page == "Overview & all basic plots":
         st.pyplot(g.figure)
         plt.close("all")
         st.markdown("""
-        **Observed:** PM2.5–PM10 tightly linear. NO₂–SO₂ weak positive. Weather variables noisy.
+        **Observed:** PM2.5–PM10 tightly linear; NO₂–SO₂ weak positive; weather noisy.
 
-        **Why:** PM species share sources. Weather acts non-linearly (rain removes, humidity can promote secondary formation).
+        **Why:** PM species share sources. Weather acts non-linearly.
 
-        **Why it matters:** Pair plots expose collinearity — drop one correlated PM column before regression.
+        **Why it matters:** Drop one correlated PM column before regression.
         """)
 
     # 10. TREEMAP
@@ -296,9 +296,9 @@ if page == "Overview & all basic plots":
     st.markdown("""
     **Observed:** PM2.5 and PM10 dominate on most days.
 
-    **Why:** Particulates exceed their standards first in most Indian cities.
+    **Why:** Particulates exceed their standards first.
 
-    **Why it matters:** PM reduction is the fastest lever to exit "Poor" category.
+    **Why it matters:** PM reduction is the fastest lever to exit "Poor".
     """)
 
 # =====================================================================
@@ -348,13 +348,13 @@ elif page == "🗺️ India state choropleth (heatmap)":
 
     **Why the IGP is worst:**
     1. Geographic basin — Himalayas north, Vindhyas south, pollutants trapped.
-    2. Winter inversion — ventilation 63% lower than other regions.
-    3. Crop-residue burning in Oct–Nov.
-    4. Secondary inorganic aerosols (ammonium nitrate/sulfate) from ammonia + humidity.
+    2. Winter inversion — ventilation 63% lower.
+    3. Crop-residue burning Oct–Nov.
+    4. Secondary inorganic aerosols (ammonium nitrate/sulfate).
 
-    **Why the South / Northeast is cleaner:** Sea breeze ventilation, heavier rainfall (wet removal), less heavy industry.
+    **Why the South / Northeast is cleaner:** Sea breeze, heavier rainfall, less heavy industry.
 
-    **Why it matters:** This is a **regional airshed problem**, not city-by-city. Delhi cannot clean its air alone.
+    **Why it matters:** Regional airshed problem — Delhi cannot clean alone.
     """)
 
     st.subheader("State ranking (horizontal bar)")
@@ -364,11 +364,11 @@ elif page == "🗺️ India state choropleth (heatmap)":
     fig.update_layout(height=max(500, 18 * len(srt)))
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Top-to-bottom state gap is typically 2–4× in average AQI.
+    **Observed:** Top-to-bottom state gap typically 2–4×.
 
-    **Why:** Ventilation coefficient + emission density + burning calendar. IGP combines all three risk factors.
+    **Why:** Ventilation + emission density + burning calendar — IGP combines all three risks.
 
-    **Actionable:** Top states need regional airshed management (joint monitoring, shared bans), not isolated city fixes.
+    **Actionable:** Regional airshed management, not isolated city fixes.
     """)
 
 # =====================================================================
@@ -386,11 +386,11 @@ elif page == "Regional & seasonal insights":
                     color_continuous_scale="RdYlGn_r")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Every region shows a U-shape — high in Jan–Feb, dip in monsoon, rise Oct–Dec. Amplitude much larger in North.
+    **Observed:** Every region U-shaped — high Jan–Feb, dip monsoon, rise Oct–Dec. Amplitude largest in North.
 
-    **Why:** Monsoon washout (rain + deep boundary layer) vs winter inversion (shallow layer traps emissions). Oct–Nov burning adds a second peak.
+    **Why:** Monsoon washout vs winter inversion; Oct–Nov burning adds second peak.
 
-    **Why North's amplitude is larger:** IGP geography amplifies both trapping (basin, low ventilation) and emissions (burning, industry).
+    **Why North amplitude larger:** IGP geography amplifies trapping and emissions.
     """)
 
     st.subheader("Seasonal average AQI (bar)")
@@ -402,11 +402,11 @@ elif page == "Regional & seasonal insights":
                  color_continuous_scale="RdYlGn_r", text_auto=".0f")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Winter is 1.5–3× monsoon average.
+    **Observed:** Winter 1.5–3× monsoon average.
 
-    **Why:** Winter = low boundary layer + biomass heating + stagnation. Monsoon = deep mixing + rain + strong winds.
+    **Why:** Winter = low boundary layer + biomass heating + stagnation. Monsoon = deep mixing + rain + wind.
 
-    **Caution:** Ozone peaks in *summer* (photochemistry), so "cleaner in monsoon" is true for PM, not O₃.
+    **Caution:** Ozone peaks in summer — "cleaner in monsoon" applies to PM, not O₃.
     """)
 
     st.subheader("Monthly trend by region (multi-line)")
@@ -415,11 +415,11 @@ elif page == "Regional & seasonal insights":
     fig = px.line(tr, x="m", y="india_aqi_pm", color="region", markers=True)
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** North line is not just higher — it swings more violently.
+    **Observed:** North line not just higher — it swings more violently.
 
-    **Why:** High mean = chronic pollution. High variance = episodic catastrophes. North has both.
+    **Why:** High mean = chronic; high variance = episodic. North has both.
 
-    **Implication:** Annual averages mislead. Use two-track policy: year-round emission control + Oct–Jan emergency response.
+    **Implication:** Two-track policy: baseline control + Oct–Jan emergency response.
     """)
 
     st.subheader("📆 Calendar heatmap (daily AQI)")
@@ -438,11 +438,11 @@ elif page == "Regional & seasonal insights":
                       labels=dict(color="AQI")),
             use_container_width=True)
     st.markdown("""
-    **Observed:** Dark red bands cluster in late Oct–Dec and Jan. Monsoon weeks are pale.
+    **Observed:** Dark red bands cluster Oct–Dec and Jan; monsoon pale.
 
-    **Why:** Crop burning tied to rice harvest (Oct–Nov) + winter inversion tied to solar angle. Both are calendar facts.
+    **Why:** Crop burning tied to harvest calendar; inversion tied to solar angle.
 
-    **Why it matters:** Air quality alerts can be scheduled in advance, not triggered reactively.
+    **Why it matters:** Alerts can be scheduled in advance.
     """)
 
 # =====================================================================
@@ -467,12 +467,12 @@ elif page == "Pollutant relationships":
     **Observed:**
     - PM2.5 ↔ PM10: very strong positive (r > 0.85)
     - NO₂ ↔ SO₂: moderate positive (combustion pair)
-    - O₃ ↔ NO₂: weak or negative (photochemical precursor consumed)
+    - O₃ ↔ NO₂: weak or negative
     - Dust ↔ PM10: positive; dust ↔ PM2.5: weak
 
-    **Why:** PM10 = PM2.5 + coarse. NO₂/SO₂ both combustion products. O₃ is secondary and time-lagged.
+    **Why:** PM10 = PM2.5 + coarse. NO₂/SO₂ both combustion. O₃ is secondary.
 
-    **Why it matters:** Drop one correlated PM column before regression to avoid multicollinearity.
+    **Why it matters:** Drop one correlated PM column before regression.
     """)
 
     st.subheader("Pair plot (scatter matrix)")
@@ -495,7 +495,7 @@ elif page == "Pollutant relationships":
     st.markdown("""
     **How to read:** Steep tight line = shared source. Flat/cloudy = decoupled or secondary.
 
-    **Example:** NO₂ vs SO₂ positive → combustion. O₃ vs NO₂ weak/negative → expected photochemistry.
+    **Example:** NO₂ vs SO₂ positive → combustion. O₃ vs NO₂ weak/negative → photochemistry.
     """)
 
 # =====================================================================
@@ -525,11 +525,11 @@ elif page == "Outliers & extreme events":
     fig.update_layout(xaxis_tickangle=-90, height=600)
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Outliers cluster in North Indian cities, peak count in Oct–Jan.
+    **Observed:** Outliers cluster in North Indian cities, peak Oct–Jan.
 
-    **Why:** Crop burning + winter inversion + (occasionally) dust storms. Not noise.
+    **Why:** Crop burning + winter inversion + dust storms.
 
-    **Why it matters:** Moderate annual mean can hide dozens of days at 3–5× normal, driving acute health burden.
+    **Why it matters:** Moderate annual mean can hide dozens of extreme days.
     """)
 
     if not out.empty:
@@ -541,11 +541,11 @@ elif page == "Outliers & extreme events":
             ].reset_index(drop=True)
         )
         st.markdown("""
-        **Observed:** Top outliers almost all in Oct–Jan, overwhelmingly PM2.5.
+        **Observed:** Top outliers almost all Oct–Jan, PM2.5-dominated.
 
-        **Why:** Secondary inorganic aerosol + biomass burning. Shallow boundary layer concentrates them.
+        **Why:** Secondary inorganic aerosol + biomass burning.
 
-        **Implication:** Indoor filtration more protective than outdoor masks during these episodes.
+        **Implication:** Indoor filtration more protective than outdoor masks.
         """)
 
 # =====================================================================
@@ -570,12 +570,12 @@ elif page == "Weather vs pollution":
     **Observed:**
     - Rain ↔ PM: negative (wet removal)
     - Wind ↔ PM: negative (dispersion)
-    - Humidity ↔ PM: often positive in winter (secondary aerosol)
-    - Temperature ↔ PM: seasonal (boundary layer vs photochemistry)
+    - Humidity ↔ PM: often positive in winter
+    - Temperature ↔ PM: seasonal
 
-    **Why:** Weather acts through dilution AND chemistry. Net sign flips by season.
+    **Why:** Weather acts through dilution AND chemistry. Sign flips by season.
 
-    **Why it matters:** Use forecasts of rain, wind, inversion to trigger emergency measures before AQI spikes.
+    **Why it matters:** Forecasts of rain/wind can trigger emergency measures early.
     """)
 
     st.subheader("Bubble scatter — 4 variables at once")
@@ -592,7 +592,7 @@ elif page == "Weather vs pollution":
     st.markdown("""
     **How to read:** X–Y position, bubble size (third pollutant), colour (season/region).
 
-    **Typical:** Rainfall vs PM2.5 → downward cloud (rain removes PM). Temperature vs PM2.5 by season → winter high-left, monsoon low-right.
+    **Typical:** Rainfall vs PM2.5 → downward cloud. Temperature vs PM2.5 by season → winter high-left, monsoon low-right.
     """)
 
 # =====================================================================
@@ -611,9 +611,9 @@ elif page == "Trends over time":
     st.markdown("""
     **Observed:** Top cities rise/fall in phase — peaks align Oct–Jan.
 
-    **Why:** Same regional forcing — monsoon, burning season, winter inversion. Cities share an airshed.
+    **Why:** Same regional forcing (monsoon, burning, inversion).
 
-    **Why it matters:** If Delhi spikes, Kanpur and Lucknow will too. Monitoring and policy must be regional.
+    **Why it matters:** Policy must be regional.
     """)
 
     st.subheader("Stacked area — pollutant composition over time")
@@ -627,11 +627,11 @@ elif page == "Trends over time":
                                  stackgroup="one", name=p))
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Stack thickness grows sharply in Oct–Jan, mostly PM2.5 + PM10.
+    **Observed:** Stack thickness grows sharply Oct–Jan, mostly PM2.5 + PM10.
 
-    **Why:** Seasonal spike is particulate-dominated. NO₂/SO₂ contribute stable smaller slices.
+    **Why:** Seasonal spike particulate-dominated.
 
-    **Caveat:** Stacked areas sum values — top of stack is a total, not a physical mixture. Use relative widths for composition comparison.
+    **Caveat:** Stacked areas sum — top of stack is a total, not a mixture.
     """)
 
     st.subheader("Yearly average AQI")
@@ -640,11 +640,11 @@ elif page == "Trends over time":
                  color_continuous_scale="RdYlGn_r", text_auto=".0f")
     st.plotly_chart(fig, use_container_width=True)
     st.markdown("""
-    **Observed:** Year-to-year changes are modest (few %) vs seasonal swing (2–3×).
+    **Observed:** Year-to-year changes modest vs seasonal swing.
 
-    **Why:** Infrastructure changes slowly; meteorology varies year to year (wetter monsoon → "cleaner" year).
+    **Why:** Infrastructure changes slowly; meteorology varies.
 
-    **Why it matters:** A single good year ≠ policy success. Look for sustained multi-year baseline improvement.
+    **Why it matters:** Single good year ≠ policy success.
     """)
 
 # -------------------------------------------------------------------
