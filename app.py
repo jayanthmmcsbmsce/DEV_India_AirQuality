@@ -1,4 +1,3 @@
-
 import calendar
 import difflib
 import json
@@ -577,19 +576,6 @@ fig = px.bar(
 fig.update_xaxes(tickangle=-55)
 show_plot(fig, 570)
 
-state_month = (
-    filtered.assign(month=filtered["date"].dt.month)
-    .pivot_table(index="state", columns="month", values="india_aqi", aggfunc="mean")
-)
-state_month = state_month.reindex(state_order["state"].tolist())
-state_month.index = state_month.index.astype(str)
-state_month.columns = [calendar.month_abbr[m] for m in state_month.columns]
-fig = px.imshow(
-    state_month, aspect="auto", color_continuous_scale="YlOrRd",
-    labels={"x": "Month", "y": "State", "color": "Average AQI"},
-    title="Average AQI by State and Month"
-)
-show_plot(fig, max(450, 24 * len(state_month) + 150))
 
 # ============================================================
 # MEDIUM OBJECTIVES
@@ -913,6 +899,7 @@ else:
     )
     show_plot(fig, 500)
     st.dataframe(high_summary.round(2), use_container_width=True)
+
 
 st.divider()
 st.caption(
