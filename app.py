@@ -1,3 +1,4 @@
+
 import calendar
 import difflib
 import json
@@ -770,20 +771,6 @@ st.dataframe(
     use_container_width=True
 )
 
-objective("Objective M5: What patterns become visible when pollutant concentrations are represented using heatmaps?")
-top_n = st.slider("Number of high-AQI cities in heatmap", 5, 30, 15)
-top_cities = city_aqi.nlargest(top_n, "average_aqi")["city"]
-heat_data = filtered[filtered["city"].isin(top_cities)].groupby("city")[POLLUTANTS].mean()
-heat_norm = (heat_data - heat_data.min()) / (heat_data.max() - heat_data.min()).replace(0, np.nan)
-heat_norm = heat_norm.fillna(0)
-heat_norm.columns = [POLLUTANT_LABELS[x] for x in heat_norm.columns]
-fig = px.imshow(
-    heat_norm, aspect="auto", color_continuous_scale="YlOrRd",
-    labels={"x": "Pollutant", "y": "City", "color": "Relative level"},
-    title=f"Normalized Pollutant Heatmap — {top_n} Highest-AQI Cities"
-)
-show_plot(fig, max(550, 25 * len(heat_norm) + 180))
-
 # ============================================================
 # HARD OBJECTIVES
 # ============================================================
@@ -926,85 +913,6 @@ else:
     )
     show_plot(fig, 500)
     st.dataframe(high_summary.round(2), use_container_width=True)
-
-objective("Objective H5: How accurately can future AQI levels be predicted using historical air quality measurements?")
-model_df = filtered.sort_values(["city", "date"]).copy()
-lag_columns = POLLUTANTS + ["india_aqi"]
-feature_names = []
-for column in lag_columns:
-    lag_name = column + "_previous_observation"
-    model_df[lag_name] = model_df.groupby("city")[column].shift(1)
-    feature_names.append(lag_name)
-
-model_data = model_df.dropna(subset=feature_names + ["india_aqi"]).copy()
-unique_dates = np.sort(model_data["date"].unique())
-
-if len(unique_dates) < 2 or len(model_data) < 10:
-    st.warning(
-        "Not enough historical observations for a reliable chronological "
-        "training and testing split. More dated records are required."
-    )
-else:
-    split_index = int(len(unique_dates) * 0.8)
-    split_index = min(max(split_index, 1), len(unique_dates) - 1)
-    split_date = unique_dates[split_index]
-    train = model_data[model_data["date"] < split_date]
-    test = model_data[model_data["date"] >= split_date]
-    if train.empty or test.empty:
-        st.warning("Training or testing partition is empty.")
-    else:
-        X_train = train[feature_names]
-        y_train = train["india_aqi"]
-        X_test = test[feature_names]
-        y_test = test["india_aqi"]
-        model = RandomForestRegressor(
-            n_estimators=200, random_state=42,
-            min_samples_leaf=2, n_jobs=-1
-        )
-        with st.spinner("Training Random Forest model..."):
-            model.fit(X_train, y_train)
-            predictions = model.predict(X_test)
-        mae = mean_absolute_error(y_test, predictions)
-        rmse = np.sqrt(mean_squared_error(y_test, predictions))
-        r2 = r2_score(y_test, predictions) if len(y_test) > 1 else np.nan
-        m1, m2, m3 = st.columns(3)
-        m1.metric("MAE", f"{mae:.2f}")
-        m2.metric("RMSE", f"{rmse:.2f}")
-        m3.metric("R² score", f"{r2:.3f}" if pd.notna(r2) else "N/A")
-        st.write(f"**Training records:** {len(train):,}")
-        st.write(f"**Testing records:** {len(test):,}")
-        st.write(f"**Test period starts:** {pd.Timestamp(split_date).date()}")
-        actual_pred = pd.DataFrame({
-            "Actual AQI": y_test.to_numpy(),
-            "Predicted AQI": predictions
-        })
-        fig = px.scatter(
-            actual_pred, x="Actual AQI", y="Predicted AQI",
-            opacity=0.4, title="Actual vs Predicted AQI"
-        )
-        low = min(actual_pred.min())
-        high = max(actual_pred.max())
-        fig.add_trace(go.Scatter(
-            x=[low, high], y=[low, high], mode="lines",
-            name="Perfect prediction", line=dict(dash="dash")
-        ))
-        show_plot(fig, 500)
-        importance = pd.DataFrame({
-            "Feature": feature_names,
-            "Importance": model.feature_importances_
-        }).sort_values("Importance", ascending=False)
-        importance["Feature"] = importance["Feature"].str.replace(
-            "_previous_observation", "", regex=False
-        ).map(lambda x: POLLUTANT_LABELS.get(x, "India AQI (previous)"))
-        fig = px.bar(
-            importance, x="Importance", y="Feature",
-            orientation="h", title="Random Forest Feature Importance"
-        )
-        show_plot(fig, 430)
-        st.caption(
-            "Important limitation: this predicts the next available AQI record "
-            "per city, not necessarily exactly the next calendar day."
-        )
 
 st.divider()
 st.caption(
